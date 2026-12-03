@@ -19,6 +19,7 @@ from src.reports import (
 from src.rules import (
     YoklamaServisi,
     gonullu_kaydet,
+    kisi_siniflarini_guncelle,
     oturum_ac,
     oturumu_kapat,
     yoklama_duzelt,
@@ -60,9 +61,19 @@ def ornek_veriyi_doldur(db_yolu: str | Path | None = None, sifirla: bool = False
         ]
         kisi_ids: list[int] = []
         vektorler: list[list[float]] = []
-        for no, ad, vek in gonulluler:
-            kisi_ids.append(gonullu_kaydet(conn, no, ad, True, vek))
+        sinif_satirlari = conn.execute("SELECT id, kod FROM siniflar").fetchall()
+        sinif_map = {str(s["kod"]): int(s["id"]) for s in sinif_satirlari}
+        for idx, (no, ad, vek) in enumerate(gonulluler):
+            kid = gonullu_kaydet(conn, no, ad, True, vek)
+            kisi_ids.append(kid)
             vektorler.append(vek)
+            atanacak = [sinif_map["BM222"]] if "BM222" in sinif_map else []
+            if idx % 2 == 0 and "BM202" in sinif_map:
+                atanacak.append(sinif_map["BM202"])
+            if idx % 3 == 0 and "BM327" in sinif_map:
+                atanacak.append(sinif_map["BM327"])
+            if atanacak:
+                kisi_siniflarini_guncelle(conn, kid, atanacak)
 
         servis = YoklamaServisi(conn, ayarlar, FakeRecognizer())
 

@@ -45,8 +45,10 @@ from src.reports import (
 from src.rules import (
     YoklamaServisi,
     gonullu_kaydet,
+    kisi_siniflarini_guncelle,
     oturum_ac,
     oturumu_kapat,
+    sinif_olustur,
     yoklama_duzelt,
 )
 
@@ -219,20 +221,74 @@ def create_app(
                 vektor = _deterministik_vektor(ogrenci_no)
 
             try:
-                gonullu_kaydet(conn, ogrenci_no, ad_soyad, riza_onayi, vektor)
+                yeni_kisi_id = gonullu_kaydet(conn, ogrenci_no, ad_soyad, riza_onayi, vektor)
+                secilen_siniflar = [int(s) for s in request.form.getlist("sinif_ids")]
+                if secilen_siniflar:
+                    kisi_siniflarini_guncelle(conn, yeni_kisi_id, secilen_siniflar)
                 flash(f"{ad_soyad} rıza onayıyla gönüllü listesine eklendi.", "basari")
             except Exception as exc:
                 flash(f"Kayıt başarısız: {exc}", "hata")
             return redirect(url_for("gonulluler"))
 
-        kisiler = conn.execute(
+        kisiler_ham = conn.execute(
             """
             SELECT id, ogrenci_no, ad_soyad, riza_onayi, riza_tarihi, aktif
             FROM kisiler
             ORDER BY ogrenci_no ASC
             """
         ).fetchall()
-        return render_template("gonulluler.html", kisiler=kisiler)
+        siniflar = conn.execute(
+            "SELECT id, kod, ad FROM siniflar ORDER BY kod ASC"
+        ).fetchall()
+        kisi_sinif_baglari = conn.execute(
+            """
+            SELECT ks.kisi_id, s.id AS sinif_id, s.kod
+            FROM kisi_sinif ks
+            JOIN siniflar s ON s.id = ks.sinif_id
+            ORDER BY s.kod ASC
+            """
+        ).fetchall()
+        sinif_haritasi: dict[int, list[dict[str, object]]] = {}
+        for bag in kisi_sinif_baglari:
+            sinif_haritasi.setdefault(int(bag["kisi_id"]), []).append(
+                {"id": int(bag["sinif_id"]), "kod": str(bag["kod"])}
+            )
+        kisiler = [
+            {
+                "id": int(k["id"]),
+                "ogrenci_no": str(k["ogrenci_no"]),
+                "ad_soyad": str(k["ad_soyad"]),
+                "riza_onayi": int(k["riza_onayi"]),
+                "riza_tarihi": str(k["riza_tarihi"]),
+                "siniflar": sinif_haritasi.get(int(k["id"]), []),
+                "sinif_ids": [s["id"] for s in sinif_haritasi.get(int(k["id"]), [])],
+            }
+            for k in kisiler_ham
+        ]
+        return render_template("gonulluler.html", kisiler=kisiler, siniflar=siniflar)
+
+    @app.route("/siniflar", methods=["POST"])
+    @giris_gerekli
+    def sinif_ekle():
+        kod = request.form.get("kod", "").strip()
+        ad = request.form.get("ad", "").strip()
+        try:
+            sinif_olustur(db_al(), kod, ad)
+            flash(f"{kod.upper()} sınıfı eklendi.", "basari")
+        except Exception as exc:
+            flash(f"Sınıf eklenemedi: {exc}", "hata")
+        return redirect(url_for("gonulluler"))
+
+    @app.route("/gonulluler/<int:kisi_id>/siniflar", methods=["POST"])
+    @giris_gerekli
+    def gonullu_sinif_guncelle(kisi_id: int):
+        sinif_ids = [int(s) for s in request.form.getlist("sinif_ids")]
+        try:
+            kisi_siniflarini_guncelle(db_al(), kisi_id, sinif_ids)
+            flash("Öğrencinin sınıf kayıtları güncellendi.", "basari")
+        except Exception as exc:
+            flash(f"Sınıf güncellenemedi: {exc}", "hata")
+        return redirect(url_for("gonulluler"))
 
     @app.route("/oturumlar", methods=["GET", "POST"])
     @giris_gerekli
@@ -296,12 +352,30 @@ def create_app(
         gonullu_listesi = conn.execute(
             "SELECT id, ogrenci_no, ad_soyad FROM kisiler WHERE aktif = 1 ORDER BY ogrenci_no ASC"
         ).fetchall()
+        siniflar = conn.execute(
+            """
+            SELECT s.id, s.kod, s.ad, COUNT(ks.kisi_id) AS ogrenci_sayisi
+            FROM siniflar s
+            LEFT JOIN kisi_sinif ks ON ks.sinif_id = s.id
+            GROUP BY s.id, s.kod, s.ad
+            ORDER BY s.kod ASC
+            """
+        ).fetchall()
+        varsayilan_sinif_id = None
+        for s in siniflar:
+            if str(s["kod"]).upper() == str(oturum["ders_kodu"]).upper():
+                varsayilan_sinif_id = int(s["id"])
+                break
+        if varsayilan_sinif_id is None and siniflar:
+            varsayilan_sinif_id = int(siniflar[0]["id"])
         return render_template(
             "oturum_detay.html",
             oturum=oturum,
             ozet=ozet,
             kayitlar=kayitlar,
             gonulluler=gonullu_listesi,
+            siniflar=siniflar,
+            varsayilan_sinif_id=varsayilan_sinif_id,
             varsayilan_zaman=datetime.now().strftime("%Y-%m-%dT%H:%M"),
         )
 
@@ -388,6 +462,18 @@ def create_app(
         except Exception as exc:
             return jsonify({"hata": str(exc)}), 400
 
+        kayitlar = conn.execute(
+            """
+            SELECT y.id, k.ogrenci_no, k.ad_soyad, y.yoklama_zamani,
+                   y.gecikme_dakika, y.durum, y.tanima_mesafesi, y.kaynak
+            FROM yoklama_kayitlari y
+            JOIN kisiler k ON k.id = y.kisi_id
+            WHERE y.ders_oturumu_id = ?
+            ORDER BY y.yoklama_zamani ASC
+            """,
+            (oturum_id,),
+        ).fetchall()
+
         return jsonify(
             {
                 "algilanan_yuz_sayisi": sonuc.algilanan_yuz_sayisi,
@@ -403,15 +489,28 @@ def create_app(
                     for s in sonuc.sonuclar
                 ],
                 "ozet": oturum_katilim_ozeti(conn, oturum_id),
+                "kayitlar": [
+                    {
+                        "ogrenci_no": str(k["ogrenci_no"]),
+                        "ad_soyad": str(k["ad_soyad"]),
+                        "yoklama_zamani": str(k["yoklama_zamani"]),
+                        "gecikme_dakika": float(k["gecikme_dakika"]),
+                        "durum": str(k["durum"]),
+                        "kaynak": str(k["kaynak"]),
+                    }
+                    for k in kayitlar
+                ],
             }
         )
 
     @app.route("/oturumlar/<int:oturum_id>/kapat", methods=["POST"])
     @giris_gerekli
     def oturum_kapat_route(oturum_id: int):
+        sinif_id_ham = request.form.get("sinif_id", "").strip()
+        sinif_id = int(sinif_id_ham) if sinif_id_ham else None
         try:
-            eklenen = oturumu_kapat(db_al(), oturum_id)
-            flash(f"Oturum kapatıldı. {eklenen} kişi 'gelmedi' olarak işaretlendi.", "bilgi")
+            eklenen = oturumu_kapat(db_al(), oturum_id, sinif_id=sinif_id)
+            flash(f"Yoklama bitirildi. {eklenen} kişi 'gelmedi' olarak işaretlendi.", "bilgi")
         except Exception as exc:
             flash(f"Oturum kapatılamadı: {exc}", "hata")
         return redirect(url_for("oturum_detay", oturum_id=oturum_id))

@@ -6,11 +6,6 @@
     <span class="mono-label">{{ oturum.ders_kodu }} // {{ oturum.baslangic_zamani }}</span>
     <h2>{{ oturum.oturum_adi }} <span class="badge badge-{{ oturum.durum }}" style="margin-left:8px;">{{ oturum.durum }}</span></h2>
   </div>
-  {% if oturum.durum == 'acik' %}
-  <form method="post" action="{{ url_for('oturum_kapat_route', oturum_id=oturum.id) }}">
-    <button type="submit" class="btn btn-danger-soft">Oturumu Kapat &amp; Gelmeyenleri İşaretle</button>
-  </form>
-  {% endif %}
 </div>
 
 <div class="hero-bento-strip" style="max-width:100%; margin-bottom:24px;">
@@ -35,20 +30,19 @@
 {% if oturum.durum == 'acik' %}
 <div class="split-grid">
   <div class="arch-card">
-    <span class="mono-label">CANLI TARAMA</span>
-    <h3 style="margin-top:4px;">Kameradan Yoklama Al</h3>
+    <span class="mono-label">CANLI OTOMATİK TARAMA</span>
+    <h3 style="margin-top:4px;">Kameradan Otomatik Yoklama</h3>
     <p style="color:var(--text-muted); font-size:0.86rem; margin:4px 0 0;">
-      Kameraya bakan tüm yüzler aynı karede algılanır ve veritabanı <code>UNIQUE</code> kısıtıyla çift kayıt engellenir.
+      Kamerayı açtığınızda yüzler otomatik algılanır; tanınan kişiler anında aşağıdaki katılım tablosuna <strong>geldi/gec</strong> olarak yazılır.
     </p>
     <div class="camera-stage">
-      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
         <button type="button" class="btn btn-white btn-sm" onclick="yoklamaKamerasiAc()">Kamerayı Aç</button>
-        <button type="button" class="btn btn-dark btn-sm" style="background:var(--primary);" onclick="kareYakalaVeYokla()">Kare Yakala ve Yokla</button>
-        <button type="button" class="btn btn-danger-soft btn-sm" onclick="yoklamaKamerasiKapat()">Kapat</button>
-        <a class="btn btn-ghost btn-sm" href="{{ url_for('oturum_detay', oturum_id=oturum.id) }}">Tabloyu Yenile</a>
+        <button type="button" class="btn btn-danger-soft btn-sm" onclick="yoklamaKamerasiKapat()">Kamerayı Kapat</button>
+        <span id="taramaDurumRozeti" class="mono-pill" style="background:#18181B; color:#A1A1AA; border-color:#3F3F46;">Beklemede</span>
       </div>
       <div style="margin-top:12px;">
-        <video id="yoklamaVideo" width="380" height="285" autoplay playsinline style="display:none;"></video>
+        <video id="yoklamaVideo" width="420" height="315" autoplay playsinline style="display:none;"></video>
         <canvas id="yoklamaCanvas" style="display:none;"></canvas>
       </div>
       <div id="kameraYoklamaSonuc" style="margin-top:12px;"></div>
@@ -56,26 +50,41 @@
   </div>
 
   <div class="arch-card">
-    <span class="mono-label">ALTERNATİF GİRİŞ</span>
-    <h3 style="margin-top:4px;">Fotoğraf veya Çoklu Yüz Seçimi</h3>
-    <form method="post" enctype="multipart/form-data" action="{{ url_for('oturum_yoklama_al', oturum_id=oturum.id) }}">
-      <label for="yoklama_zamani">Yoklama Zamanı</label>
-      <input type="datetime-local" id="yoklama_zamani" name="yoklama_zamani" value="{{ varsayilan_zaman }}">
-
-      <label for="kare_fotograf">Fotoğraf Yükle (İsteğe Bağlı)</label>
-      <input type="file" id="kare_fotograf" name="kare_fotograf" accept="image/*">
-
-      <label>Veya Karede Tanınan Gönüllüleri Seçin (Çoklu Yüz Simülasyonu):</label>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:6px; margin-top:6px; max-height:170px; overflow-y:auto; padding:10px; border:1px solid var(--border); border-radius:10px; background:var(--bg);">
-        {% for g in gonulluler %}
-        <label style="font-weight:500; margin:0; display:flex; align-items:center; gap:6px;">
-          <input type="checkbox" name="kisi_ids" value="{{ g.id }}" style="width:auto;">
-          {{ g.ogrenci_no }} — {{ g.ad_soyad }}
-        </label>
-        {% endfor %}
+    <span class="mono-label">SINIF KARŞILAŞTIRMASI</span>
+    <h3 style="margin-top:4px;">Sınıf Seç ve Yoklamayı Bitir</h3>
+    <p style="color:var(--text-muted); font-size:0.86rem; margin:4px 0 14px;">
+      Yoklamayı bitirdiğinizde seçili sınıfta kayıtlı olup kameraya okutmayan öğrenciler otomatik <strong>gelmedi</strong> olarak tabloya eklenir.
+    </p>
+    <form method="post" action="{{ url_for('oturum_kapat_route', oturum_id=oturum.id) }}">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:44px;">Seç</th>
+              <th>Sınıf Kodu</th>
+              <th>Ders Adı</th>
+              <th>Kayıtlı</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for s in siniflar %}
+            <tr>
+              <td>
+                <input type="radio" name="sinif_id" value="{{ s.id }}" style="width:auto;" {% if s.id == varsayilan_sinif_id %}checked{% endif %} required>
+              </td>
+              <td><span class="session-code-tag">{{ s.kod }}</span></td>
+              <td><strong>{{ s.ad }}</strong></td>
+              <td><span class="mono-pill">{{ s.ogrenci_sayisi }} kişi</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4">Tanımlı sınıf yok. Gönüllüler sayfasından sınıf ekleyin.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
       </div>
-
-      <button type="submit" class="btn btn-dark btn-lg" style="width:100%; margin-top:14px;">Kareyi İşle ve Yoklama Al</button>
+      <button type="submit" class="btn btn-danger-soft btn-lg" style="width:100%; margin-top:16px;">
+        Yoklamayı Bitir
+      </button>
     </form>
   </div>
 </div>
@@ -84,10 +93,10 @@
 <div class="arch-card">
   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
     <div>
-      <span class="mono-label">KAYIT LİSTESİ</span>
+      <span class="mono-label">CANLI KAYIT LİSTESİ</span>
       <h3 style="margin-top:4px;">Oturum Katılım Listesi</h3>
     </div>
-    <span class="mono-pill">{{ kayitlar|length }} Kayıt</span>
+    <span class="mono-pill" id="kayitSayisiRozet">{{ kayitlar|length }} Kayıt</span>
   </div>
   <div class="table-wrap">
     <table>
@@ -101,7 +110,7 @@
           <th>Kaynak</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="katilimTabloGovdesi">
         {% for k in kayitlar %}
         <tr>
           <td><strong>{{ k.ogrenci_no }}</strong></td>
@@ -121,74 +130,113 @@
 
 <script>
 let yoklamaAkisi = null;
+let taramaZamanlayici = null;
+let taramaSuruyor = false;
+
+function tabloyuGuncelle(kayitlar) {
+  const govde = document.getElementById("katilimTabloGovdesi");
+  const rozet = document.getElementById("kayitSayisiRozet");
+  if (!govde || !Array.isArray(kayitlar)) return;
+  if (rozet) rozet.textContent = kayitlar.length + " Kayıt";
+  if (kayitlar.length === 0) {
+    govde.innerHTML = '<tr><td colspan="6">Bu oturumda henüz yoklama kaydı yok.</td></tr>';
+    return;
+  }
+  govde.innerHTML = kayitlar.map(k => `
+    <tr>
+      <td><strong>${k.ogrenci_no}</strong></td>
+      <td>${k.ad_soyad}</td>
+      <td>${k.yoklama_zamani}</td>
+      <td>${k.gecikme_dakika}</td>
+      <td><span class="badge badge-${k.durum}">${k.durum}</span></td>
+      <td><span class="mono-pill">${k.kaynak}</span></td>
+    </tr>
+  `).join("");
+}
+
 async function yoklamaKamerasiAc() {
   const sonucKutu = document.getElementById("kameraYoklamaSonuc");
+  const rozet = document.getElementById("taramaDurumRozeti");
   try {
     yoklamaAkisi = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
     const video = document.getElementById("yoklamaVideo");
     video.srcObject = yoklamaAkisi;
     video.style.display = "block";
-    sonucKutu.innerHTML = '<div class="flash flash-bilgi">Kamera açık. Yoklama almak için "Kare Yakala ve Yokla" butonuna basın.</div>';
+    if (rozet) {
+      rozet.textContent = "Canlı Tarama Aktif";
+      rozet.style.color = "#10B981";
+    }
+    sonucKutu.innerHTML = '<div class="flash flash-bilgi">Kamera açık. Yüz algılandığında otomatik yoklama alınacak...</div>';
+    if (taramaZamanlayici) clearInterval(taramaZamanlayici);
+    taramaZamanlayici = setInterval(otomatikKareTara, 1500);
   } catch (err) {
     sonucKutu.innerHTML = '<div class="flash flash-hata">Kamera açılamadı: ' + err.message + '</div>';
   }
 }
 
-async function kareYakalaVeYokla() {
-  const sonucKutu = document.getElementById("kameraYoklamaSonuc");
-  if (!yoklamaAkisi) {
-    sonucKutu.innerHTML = '<div class="flash flash-hata">Önce kamerayı açın.</div>';
-    return;
-  }
+async function otomatikKareTara() {
+  if (!yoklamaAkisi || taramaSuruyor) return;
   const video = document.getElementById("yoklamaVideo");
-  const canvas = document.getElementById("yoklamaCanvas");
-  canvas.width = video.videoWidth || 480;
-  canvas.height = video.videoHeight || 360;
-  canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+  if (!video || video.readyState < 2) return;
 
-  const zamanAlani = document.getElementById("yoklama_zamani");
-  const yanit = await fetch("{{ url_for('oturum_yoklama_kamera', oturum_id=oturum.id) }}", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      goruntu: canvas.toDataURL("image/jpeg", 0.9),
-      yoklama_zamani: zamanAlani ? zamanAlani.value : ""
-    })
-  });
-  const veri = await yanit.json();
-  if (!yanit.ok) {
-    sonucKutu.innerHTML = '<div class="flash flash-hata">' + (veri.hata || "Hata oluştu") + '</div>';
-    return;
-  }
+  taramaSuruyor = true;
+  try {
+    const canvas = document.getElementById("yoklamaCanvas");
+    canvas.width = video.videoWidth || 480;
+    canvas.height = video.videoHeight || 360;
+    canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
 
-  document.getElementById("ozetGeldi").textContent = veri.ozet.geldi;
-  document.getElementById("ozetGec").textContent = veri.ozet.gec;
-  document.getElementById("ozetGelmedi").textContent = veri.ozet.gelmedi;
-  document.getElementById("ozetToplam").textContent = veri.ozet.toplam;
+    const yanit = await fetch("{{ url_for('oturum_yoklama_kamera', oturum_id=oturum.id) }}", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ goruntu: canvas.toDataURL("image/jpeg", 0.85) })
+    });
+    const veri = await yanit.json();
+    if (!yanit.ok) return;
 
-  if (veri.algilanan_yuz_sayisi === 0) {
-    sonucKutu.innerHTML = '<div class="flash flash-bilgi">Karede yüz algılanamadı.</div>';
-    return;
-  }
-  const satirlar = veri.sonuclar.map(s => {
-    if (s.islem === "kaydedildi") {
-      return `<li><strong>${s.ad_soyad}</strong>: kaydedildi (${s.durum}, mesafe: ${s.mesafe})</li>`;
-    } else if (s.islem === "zaten_alindi") {
-      return `<li><strong>${s.ad_soyad}</strong>: zaten alındı — çift kayıt engeli (${s.durum})</li>`;
-    } else if (s.islem === "kalite_dusuk") {
-      return `<li>Yüz kalitesi düşük (çok küçük yüz — günlüğe yazıldı)</li>`;
+    document.getElementById("ozetGeldi").textContent = veri.ozet.geldi;
+    document.getElementById("ozetGec").textContent = veri.ozet.gec;
+    document.getElementById("ozetGelmedi").textContent = veri.ozet.gelmedi;
+    document.getElementById("ozetToplam").textContent = veri.ozet.toplam;
+    if (veri.kayitlar) tabloyuGuncelle(veri.kayitlar);
+
+    const sonucKutu = document.getElementById("kameraYoklamaSonuc");
+    if (veri.algilanan_yuz_sayisi === 0) {
+      sonucKutu.innerHTML = '<div class="flash flash-bilgi">Yüz bekleniyor...</div>';
+      return;
     }
-    return `<li>Tanınmayan yüz (mesafe: ${s.mesafe ?? "-"})</li>`;
-  }).join("");
-  sonucKutu.innerHTML = `<div class="flash flash-basari">Algılanan yüz: ${veri.algilanan_yuz_sayisi}<ul style="margin:6px 0 0;padding-left:18px;">${satirlar}</ul></div>`;
+    const satirlar = veri.sonuclar.map(s => {
+      if (s.islem === "kaydedildi") {
+        return `<li><strong>${s.ad_soyad}</strong>: kaydedildi (${s.durum}, mesafe: ${s.mesafe})</li>`;
+      } else if (s.islem === "zaten_alindi") {
+        return `<li><strong>${s.ad_soyad}</strong>: zaten alındı — çift kayıt engeli (${s.durum})</li>`;
+      } else if (s.islem === "kalite_dusuk") {
+        return `<li>Yüz kalitesi düşük (çok küçük yüz — günlüğe yazıldı)</li>`;
+      }
+      return `<li>Tanınmayan yüz (mesafe: ${s.mesafe ?? "-"})</li>`;
+    }).join("");
+    sonucKutu.innerHTML = `<div class="flash flash-basari">Algılanan yüz: ${veri.algilanan_yuz_sayisi}<ul style="margin:6px 0 0;padding-left:18px;">${satirlar}</ul></div>`;
+  } finally {
+    taramaSuruyor = false;
+  }
 }
 
 function yoklamaKamerasiKapat() {
+  if (taramaZamanlayici) {
+    clearInterval(taramaZamanlayici);
+    taramaZamanlayici = null;
+  }
   if (yoklamaAkisi) {
     yoklamaAkisi.getTracks().forEach(t => t.stop());
     yoklamaAkisi = null;
   }
-  document.getElementById("yoklamaVideo").style.display = "none";
+  const video = document.getElementById("yoklamaVideo");
+  if (video) video.style.display = "none";
+  const rozet = document.getElementById("taramaDurumRozeti");
+  if (rozet) {
+    rozet.textContent = "Kapalı";
+    rozet.style.color = "#A1A1AA";
+  }
 }
 </script>
 {% endblock %}

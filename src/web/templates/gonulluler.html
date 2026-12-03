@@ -1,58 +1,86 @@
 {% extends "base.html" %}
-{% block title %}Gönüllü Yönetimi — YoklamaKutusu{% endblock %}
+{% block title %}Gönüllü &amp; Sınıf Yönetimi — YoklamaKutusu{% endblock %}
 {% block content %}
 <div class="grid-section-head">
   <div>
-    <span class="mono-label">KVKK // RIZAYA DAYALI KAYIT</span>
-    <h2>Rızalı Gönüllüler</h2>
+    <span class="mono-label">KVKK // RIZAYA DAYALI KAYIT &amp; SINIF ATAMA</span>
+    <h2>Rızalı Gönüllüler ve Sınıflar</h2>
   </div>
-  <span class="grid-hint">Rıza onayı olmayan kişi CHECK kısıtı gereği kaydedilmez</span>
+  <span class="grid-hint">Bir öğrenciyi birden fazla sınıfa ekleyebilirsiniz</span>
 </div>
 
 <div class="split-grid">
-  <div class="arch-card">
-    <span class="mono-label">YENİ GÖNÜLLÜ</span>
-    <h3 style="margin-top:4px;">Gönüllü &amp; Yüz Kaydı</h3>
-    <form method="post" enctype="multipart/form-data" action="{{ url_for('gonulluler') }}">
-      <label for="ogrenci_no">Öğrenci / Gönüllü No</label>
-      <input type="text" id="ogrenci_no" name="ogrenci_no" placeholder="Örn: 2026009" required>
+  <div>
+    <div class="arch-card">
+      <span class="mono-label">YENİ GÖNÜLLÜ</span>
+      <h3 style="margin-top:4px;">Gönüllü &amp; Yüz Kaydı</h3>
+      <form method="post" enctype="multipart/form-data" action="{{ url_for('gonulluler') }}">
+        <label for="ogrenci_no">Öğrenci / Gönüllü No</label>
+        <input type="text" id="ogrenci_no" name="ogrenci_no" placeholder="Örn: 2026009" required>
 
-      <label for="ad_soyad">Ad Soyad</label>
-      <input type="text" id="ad_soyad" name="ad_soyad" placeholder="Örn: Berkay Yılmaz" required>
+        <label for="ad_soyad">Ad Soyad</label>
+        <input type="text" id="ad_soyad" name="ad_soyad" placeholder="Örn: Berkay Yılmaz" required>
 
-      <label for="yuz_fotografi">Yüz Fotoğrafı Yükle (İsteğe Bağlı)</label>
-      <input type="file" id="yuz_fotografi" name="yuz_fotografi" accept="image/*">
+        <label>Eklenecek Sınıflar (1 veya daha fazla seçilebilir)</label>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; padding:10px; border:1px solid var(--border); border-radius:9px; background:var(--bg);">
+          {% for s in siniflar %}
+          <label style="margin:0; display:inline-flex; align-items:center; gap:5px; font-weight:500;">
+            <input type="checkbox" name="sinif_ids" value="{{ s.id }}" style="width:auto;">
+            <span>{{ s.kod }}</span>
+          </label>
+          {% endfor %}
+        </div>
 
-      <input type="hidden" id="kamera_goruntu" name="kamera_goruntu">
-      <div class="camera-stage">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-          <span class="mono-label" style="color:#A1A1AA;">CANLI KAMERA YAKALAMA</span>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-white btn-sm" onclick="kamerayiAc()">Kamerayı Aç</button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="yuzuYakala()">Yüzü Yakala</button>
-            <button type="button" class="btn btn-danger-soft btn-sm" onclick="kamerayiKapat()">Kapat</button>
+        <label for="yuz_fotografi">Yüz Fotoğrafı Yükle (İsteğe Bağlı)</label>
+        <input type="file" id="yuz_fotografi" name="yuz_fotografi" accept="image/*">
+
+        <input type="hidden" id="kamera_goruntu" name="kamera_goruntu">
+        <div class="camera-stage">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <span class="mono-label" style="color:#A1A1AA;">CANLI KAMERA YAKALAMA</span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-white btn-sm" onclick="kamerayiAc()">Kamerayı Aç</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="yuzuYakala()">Yüzü Yakala</button>
+              <button type="button" class="btn btn-danger-soft btn-sm" onclick="kamerayiKapat()">Kapat</button>
+            </div>
           </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; align-items:center;">
+            <video id="kayitVideo" width="240" height="180" autoplay playsinline style="display:none;"></video>
+            <canvas id="kayitCanvas" width="240" height="180" style="display:none; border-color:#10B981;"></canvas>
+          </div>
+          <p id="kameraDurum" style="margin:8px 0 0; font-size:0.8rem; color:#A1A1AA;"></p>
         </div>
-        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; align-items:center;">
-          <video id="kayitVideo" width="240" height="180" autoplay playsinline style="display:none;"></video>
-          <canvas id="kayitCanvas" width="240" height="180" style="display:none; border-color:#10B981;"></canvas>
+
+        <label style="display:flex; align-items:center; gap:8px; margin-top:16px; font-weight:500;">
+          <input type="checkbox" name="riza_onayi" value="1" style="width:auto;">
+          Kişisel veri ve yüz verisi işleme rızasını onaylıyorum (Zorunlu).
+        </label>
+
+        <button type="submit" class="btn btn-dark btn-lg" style="width:100%; margin-top:14px;">Gönüllüyü Kaydet</button>
+      </form>
+    </div>
+
+    <div class="arch-card">
+      <span class="mono-label">SINIF OLUŞTUR</span>
+      <h3 style="margin-top:4px;">Yeni Sınıf Ekle</h3>
+      <form method="post" action="{{ url_for('sinif_ekle') }}" style="display:grid; grid-template-columns: 1fr 1.4fr auto; gap:8px; align-items:end;">
+        <div>
+          <label for="sinif_kod" style="margin-top:6px;">Sınıf Kodu</label>
+          <input type="text" id="sinif_kod" name="kod" placeholder="Örn: BM202" required>
         </div>
-        <p id="kameraDurum" style="margin:8px 0 0; font-size:0.8rem; color:#A1A1AA;"></p>
-      </div>
-
-      <label style="display:flex; align-items:center; gap:8px; margin-top:16px; font-weight:500;">
-        <input type="checkbox" name="riza_onayi" value="1" style="width:auto;">
-        Kişisel veri ve yüz verisi işleme rızasını onaylıyorum (Zorunlu).
-      </label>
-
-      <button type="submit" class="btn btn-dark btn-lg" style="width:100%; margin-top:14px;">Gönüllüyü Kaydet</button>
-    </form>
+        <div>
+          <label for="sinif_ad" style="margin-top:6px;">Ders Adı</label>
+          <input type="text" id="sinif_ad" name="ad" placeholder="Örn: Veri Yapıları" required>
+        </div>
+        <button type="submit" class="btn btn-dark" style="height:39px;">Ekle</button>
+      </form>
+    </div>
   </div>
 
   <div class="arch-card">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
       <div>
-        <span class="mono-label">GALERİ</span>
+        <span class="mono-label">GALERİ &amp; SINIF ATAMA</span>
         <h3 style="margin-top:4px;">Kayıtlı Gönüllüler</h3>
       </div>
       <span class="mono-pill">{{ kisiler|length }} Kişi</span>
@@ -63,17 +91,43 @@
           <tr>
             <th>No</th>
             <th>Ad Soyad</th>
-            <th>Rıza Onayı</th>
-            <th>Rıza Tarihi</th>
+            <th>Sınıflar</th>
+            <th>Rıza</th>
           </tr>
         </thead>
         <tbody>
           {% for k in kisiler %}
           <tr>
             <td><strong>{{ k.ogrenci_no }}</strong></td>
-            <td>{{ k.ad_soyad }}</td>
+            <td>
+              {{ k.ad_soyad }}
+              <div style="margin-top:6px;">
+                <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 8px; font-size:0.74rem;" onclick="sinifPaneliAc({{ k.id }})">
+                  Sınıfları Düzenle
+                </button>
+              </div>
+              <form id="sinifForm-{{ k.id }}" method="post" action="{{ url_for('gonullu_sinif_guncelle', kisi_id=k.id) }}" hidden style="margin-top:8px; padding:8px; border:1px solid var(--border); border-radius:8px; background:var(--bg);">
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+                  {% for s in siniflar %}
+                  <label style="margin:0; display:inline-flex; align-items:center; gap:4px; font-size:0.78rem; font-weight:500;">
+                    <input type="checkbox" name="sinif_ids" value="{{ s.id }}" style="width:auto;" {% if s.id in k.sinif_ids %}checked{% endif %}>
+                    {{ s.kod }}
+                  </label>
+                  {% endfor %}
+                </div>
+                <button type="submit" class="btn btn-dark btn-sm">Kaydet</button>
+              </form>
+            </td>
+            <td>
+              <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                {% for s in k.siniflar %}
+                <span class="mono-pill">{{ s.kod }}</span>
+                {% else %}
+                <span style="color:var(--text-muted); font-size:0.78rem;">Atanmadı</span>
+                {% endfor %}
+              </div>
+            </td>
             <td><span class="badge badge-geldi">{{ 'Onaylı' if k.riza_onayi == 1 else 'Yok' }}</span></td>
-            <td>{{ k.riza_tarihi }}</td>
           </tr>
           {% else %}
           <tr><td colspan="4">Kayıtlı gönüllü yok.</td></tr>
@@ -85,6 +139,11 @@
 </div>
 
 <script>
+function sinifPaneliAc(kisiId) {
+  const form = document.getElementById("sinifForm-" + kisiId);
+  if (form) form.hidden = !form.hidden;
+}
+
 let kayitAkisi = null;
 async function kamerayiAc() {
   const durum = document.getElementById("kameraDurum");
@@ -112,7 +171,7 @@ function yuzuYakala() {
   ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
   canvas.style.display = "block";
   document.getElementById("kamera_goruntu").value = canvas.toDataURL("image/jpeg", 0.9);
-  durum.textContent = "Yüz karesi yakalandı. Rıza kutusunu işaretleyip 'Gönüllüyü Kaydet'e basın.";
+  durum.textContent = "Yüz karesi yakalandı. Sınıfları ve rıza kutusunu işaretleyip 'Gönüllüyü Kaydet'e basın.";
 }
 function kamerayiKapat() {
   if (kayitAkisi) {

@@ -198,12 +198,46 @@ def yoklama_kaydet(
         )
 
 
+def sinif_olustur(conn: sqlite3.Connection, kod: str, ad: str) -> int:
+    """Yeni bir ders sınıfı (ör. BM202) oluşturur."""
+    kod_temiz = kod.strip().upper()
+    ad_temiz = ad.strip()
+    if not kod_temiz or not ad_temiz:
+        raise ValueError("Sınıf kodu ve adı zorunludur.")
+    with conn:
+        imlec = conn.execute(
+            "INSERT INTO siniflar (kod, ad) VALUES (?, ?)",
+            (kod_temiz, ad_temiz),
+        )
+    return int(imlec.lastrowid)
+
+
+def kisi_siniflarini_guncelle(
+    conn: sqlite3.Connection,
+    kisi_id: int,
+    sinif_ids: list[int],
+) -> None:
+    """Bir gönüllünün kayıtlı olduğu sınıfları (1 veya daha fazla) günceller."""
+    benzersiz_ids = sorted({int(sid) for sid in sinif_ids})
+    with conn:
+        conn.execute("DELETE FROM kisi_sinif WHERE kisi_id = ?", (kisi_id,))
+        for sid in benzersiz_ids:
+            conn.execute(
+                "INSERT INTO kisi_sinif (kisi_id, sinif_id) VALUES (?, ?)",
+                (kisi_id, sid),
+            )
+
+
 def oturumu_kapat(
     conn: sqlite3.Connection,
     ders_oturumu_id: int,
     bitis_zamani: datetime | str | None = None,
+    sinif_id: int | None = None,
 ) -> int:
-    """Oturumu kapatır ve hiç yoklama vermemiş aktif gönüllüleri 'gelmedi' olarak işler."""
+    """Oturumu kapatır ve yoklaması olmayan kişileri 'gelmedi' olarak işler.
+
+    sinif_id verilirse yalnızca o sınıfa kayıtlı aktif gönüllülerle karşılaştırır.
+    """
     oturum = conn.execute(
         "SELECT id, durum FROM ders_oturumlari WHERE id = ?",
         (ders_oturumu_id,),
@@ -219,18 +253,34 @@ def oturumu_kapat(
         else datetime.now().strftime(ZAMAN_FORMATI)
     )
 
-    eksik_kisiler = conn.execute(
-        """
-        SELECT k.id
-        FROM kisiler k
-        WHERE k.aktif = 1
-          AND NOT EXISTS (
-              SELECT 1 FROM yoklama_kayitlari y
-              WHERE y.ders_oturumu_id = ? AND y.kisi_id = k.id
-          )
-        """,
-        (ders_oturumu_id,),
-    ).fetchall()
+    if sinif_id is not None:
+        eksik_kisiler = conn.execute(
+            """
+            SELECT k.id
+            FROM kisiler k
+            JOIN kisi_sinif ks ON ks.kisi_id = k.id
+            WHERE k.aktif = 1
+              AND ks.sinif_id = ?
+              AND NOT EXISTS (
+                  SELECT 1 FROM yoklama_kayitlari y
+                  WHERE y.ders_oturumu_id = ? AND y.kisi_id = k.id
+              )
+            """,
+            (sinif_id, ders_oturumu_id),
+        ).fetchall()
+    else:
+        eksik_kisiler = conn.execute(
+            """
+            SELECT k.id
+            FROM kisiler k
+            WHERE k.aktif = 1
+              AND NOT EXISTS (
+                  SELECT 1 FROM yoklama_kayitlari y
+                  WHERE y.ders_oturumu_id = ? AND y.kisi_id = k.id
+              )
+            """,
+            (ders_oturumu_id,),
+        ).fetchall()
 
     with conn:
         for satir in eksik_kisiler:
