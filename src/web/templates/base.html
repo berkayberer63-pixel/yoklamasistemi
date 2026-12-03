@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}YoklamaKutusu — Mimari &amp; Kurallı Yoklama{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <header class="navbar-shell">
+    <nav class="floating-navbar" aria-label="Ana Menü">
+      <div class="nav-left">
+        <a class="brand-btn" href="{{ url_for('panel') if aktif_kullanici else url_for('giris') }}">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+              <path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+              <circle cx="12" cy="10" r="3"/><path d="M7 18a5 5 0 0 1 10 0"/>
+            </svg>
+          </span>
+          <span class="brand-title">YoklamaKutusu</span>
+        </a>
+
+        {% if aktif_kullanici %}
+        <div class="mega-nav-items">
+          <a href="{{ url_for('panel') }}" class="nav-link {{ 'active' if request.endpoint == 'panel' else '' }}">Panel</a>
+          <a href="{{ url_for('gonulluler') }}" class="nav-link {{ 'active' if request.endpoint == 'gonulluler' else '' }}">Gönüllüler</a>
+          <a href="{{ url_for('oturumlar') }}" class="nav-link {{ 'active' if request.endpoint in ('oturumlar', 'oturum_detay') else '' }}">Oturumlar</a>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="nav-right">
+        <div class="sync-badge">
+          <span class="sync-dot"></span>
+          <span>Yerel SQLite</span>
+        </div>
+        {% if aktif_kullanici %}
+        <span class="mono-pill">{{ aktif_kullanici.kullanici_adi }}</span>
+        <a href="{{ url_for('cikis') }}" class="btn btn-danger-soft btn-sm">Çıkış</a>
+        {% endif %}
+      </div>
+    </nav>
+  </header>
+
+  <main class="app-main">
+    {% with mesajlar = get_flashed_messages(with_categories=true) %}
+      {% for kategori, mesaj in mesajlar %}
+        <div class="flash flash-{{ kategori }}">{{ mesaj }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>
+        <span class="mono-label">KVKK // YEREL &amp; RIZAYA DAYALI</span>
+        <div class="footer-meta" style="margin-top:4px;">
+          Yoklama kaydı ve yüz verisi kişisel veridir. Rıza vermeyen kişi sisteme girilmez; tüm veri yerelde saklanır.
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <span class="mono-pill">Tolerans: {{ ayarlar.yoklama_kurallari.tolerans_dakika }} dk</span>
+        <span class="mono-pill">Devamsızlık: {{ ayarlar.yoklama_kurallari.devamsizlik_siniri_dakika }} dk</span>
+        <span class="mono-pill">Eşik: {{ ayarlar.tanima.esik_mesafe }}</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

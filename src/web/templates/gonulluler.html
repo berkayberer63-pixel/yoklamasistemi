@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Gönüllü Yönetimi — YoklamaKutusu{% endblock %}
+{% block content %}
+<div class="grid-section-head">
+  <div>
+    <span class="mono-label">KVKK // RIZAYA DAYALI KAYIT</span>
+    <h2>Rızalı Gönüllüler</h2>
+  </div>
+  <span class="grid-hint">Rıza onayı olmayan kişi CHECK kısıtı gereği kaydedilmez</span>
+</div>
+
+<div class="split-grid">
+  <div class="arch-card">
+    <span class="mono-label">YENİ GÖNÜLLÜ</span>
+    <h3 style="margin-top:4px;">Gönüllü &amp; Yüz Kaydı</h3>
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('gonulluler') }}">
+      <label for="ogrenci_no">Öğrenci / Gönüllü No</label>
+      <input type="text" id="ogrenci_no" name="ogrenci_no" placeholder="Örn: 2026009" required>
+
+      <label for="ad_soyad">Ad Soyad</label>
+      <input type="text" id="ad_soyad" name="ad_soyad" placeholder="Örn: Berkay Yılmaz" required>
+
+      <label for="yuz_fotografi">Yüz Fotoğrafı Yükle (İsteğe Bağlı)</label>
+      <input type="file" id="yuz_fotografi" name="yuz_fotografi" accept="image/*">
+
+      <input type="hidden" id="kamera_goruntu" name="kamera_goruntu">
+      <div class="camera-stage">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <span class="mono-label" style="color:#A1A1AA;">CANLI KAMERA YAKALAMA</span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-white btn-sm" onclick="kamerayiAc()">Kamerayı Aç</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="yuzuYakala()">Yüzü Yakala</button>
+            <button type="button" class="btn btn-danger-soft btn-sm" onclick="kamerayiKapat()">Kapat</button>
+          </div>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; align-items:center;">
+          <video id="kayitVideo" width="240" height="180" autoplay playsinline style="display:none;"></video>
+          <canvas id="kayitCanvas" width="240" height="180" style="display:none; border-color:#10B981;"></canvas>
+        </div>
+        <p id="kameraDurum" style="margin:8px 0 0; font-size:0.8rem; color:#A1A1AA;"></p>
+      </div>
+
+      <label style="display:flex; align-items:center; gap:8px; margin-top:16px; font-weight:500;">
+        <input type="checkbox" name="riza_onayi" value="1" style="width:auto;">
+        Kişisel veri ve yüz verisi işleme rızasını onaylıyorum (Zorunlu).
+      </label>
+
+      <button type="submit" class="btn btn-dark btn-lg" style="width:100%; margin-top:14px;">Gönüllüyü Kaydet</button>
+    </form>
+  </div>
+
+  <div class="arch-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <div>
+        <span class="mono-label">GALERİ</span>
+        <h3 style="margin-top:4px;">Kayıtlı Gönüllüler</h3>
+      </div>
+      <span class="mono-pill">{{ kisiler|length }} Kişi</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>Ad Soyad</th>
+            <th>Rıza Onayı</th>
+            <th>Rıza Tarihi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for k in kisiler %}
+          <tr>
+            <td><strong>{{ k.ogrenci_no }}</strong></td>
+            <td>{{ k.ad_soyad }}</td>
+            <td><span class="badge badge-geldi">{{ 'Onaylı' if k.riza_onayi == 1 else 'Yok' }}</span></td>
+            <td>{{ k.riza_tarihi }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4">Kayıtlı gönüllü yok.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+let kayitAkisi = null;
+async function kamerayiAc() {
+  const durum = document.getElementById("kameraDurum");
+  try {
+    kayitAkisi = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    const video = document.getElementById("kayitVideo");
+    video.srcObject = kayitAkisi;
+    video.style.display = "block";
+    durum.textContent = "Kamera açık. Yüzünüzü ortalayıp 'Yüzü Yakala' butonuna basın.";
+  } catch (err) {
+    durum.textContent = "Kamera açılamadı: " + err.message;
+  }
+}
+function yuzuYakala() {
+  const video = document.getElementById("kayitVideo");
+  const canvas = document.getElementById("kayitCanvas");
+  const durum = document.getElementById("kameraDurum");
+  if (!kayitAkisi) {
+    durum.textContent = "Önce kamerayı açın.";
+    return;
+  }
+  canvas.width = video.videoWidth || 480;
+  canvas.height = video.videoHeight || 360;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  canvas.style.display = "block";
+  document.getElementById("kamera_goruntu").value = canvas.toDataURL("image/jpeg", 0.9);
+  durum.textContent = "Yüz karesi yakalandı. Rıza kutusunu işaretleyip 'Gönüllüyü Kaydet'e basın.";
+}
+function kamerayiKapat() {
+  if (kayitAkisi) {
+    kayitAkisi.getTracks().forEach(t => t.stop());
+    kayitAkisi = null;
+  }
+  document.getElementById("kayitVideo").style.display = "none";
+}
+</script>
+{% endblock %}

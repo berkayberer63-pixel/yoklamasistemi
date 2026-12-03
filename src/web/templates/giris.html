@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Oturum Aç — YoklamaKutusu{% endblock %}
+{% block content %}
+<div class="vault-lock-card">
+  <div class="vault-lock-shield" aria-hidden="true">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+    </svg>
+  </div>
+  <span class="mono-label">ARGON2ID // YEREL DOĞRULAMA</span>
+  <h2>YoklamaKutusu</h2>
+  <p>Yüz tanımalı derslik yoklaması, veritabanı seviyesinde çift kayıt engeli ve dönem devamsızlık raporları için giriş yapın.</p>
+
+  <form method="post" action="{{ url_for('giris') }}" class="vault-unlock-form">
+    <label for="kullanici_adi">Kullanıcı Adı</label>
+    <input type="text" id="kullanici_adi" name="kullanici_adi" placeholder="Örn: hoca" required>
+
+    <label for="parola">Parola</label>
+    <input type="password" id="parola" name="parola" placeholder="Kasa parolanızı girin..." required>
+
+    <button type="submit" class="btn btn-dark btn-lg" style="width: 100%; margin-top: 18px;">
+      Sistemi Aç
+    </button>
+  </form>
+</div>
+{% endblock %}

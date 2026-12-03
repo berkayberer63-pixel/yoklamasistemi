@@ -1,0 +1,4 @@
+# İsteğe bağlı yüz tanıma paketi (Windows'ta derleme için Visual Studio C++ Build Tools / CMake gerekir).
+# Kurulum tamamlandığında gerçek kamera/fotoğraf tanıma katmanı face_recognition ile çalışır;
+# aksi halde OpenCV + sahte/test tanıyıcı (FakeRecognizer) veya sonradan eklenecek dlib wheel ile kullanılabilir.
+face-recognition==1.3.0

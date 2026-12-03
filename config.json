@@ -1,0 +1,20 @@
+{
+  "yoklama_kurallari": {
+    "tolerans_dakika": 10,
+    "devamsizlik_siniri_dakika": 20
+  },
+  "tanima": {
+    "esik_mesafe": 0.55,
+    "algilama_modeli": "hog",
+    "kamera_indeksi": 0
+  },
+  "depolama": {
+    "veritabani_yolu": "data/yoklama.db",
+    "rapor_klasoru": "reports",
+    "yuz_verisi_klasoru": "data/faces"
+  },
+  "mahremiyet": {
+    "riza_zorunlu": true,
+    "raporda_bulaniklastir": true
+  }
+}

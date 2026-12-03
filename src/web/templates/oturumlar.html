@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Ders Oturumları — YoklamaKutusu{% endblock %}
+{% block content %}
+<div class="grid-section-head">
+  <div>
+    <span class="mono-label">OTURUM YÖNETİMİ</span>
+    <h2>Ders Oturumları</h2>
+  </div>
+  <span class="grid-hint">Yeni oturum başlatın veya mevcut oturumlardan yoklama alın</span>
+</div>
+
+<div class="split-grid">
+  <div class="arch-card">
+    <span class="mono-label">YENİ OTURUM</span>
+    <h3 style="margin-top:4px;">Ders Oturumu Başlat</h3>
+    <form method="post" action="{{ url_for('oturumlar') }}">
+      <label for="ders_kodu">Ders Kodu</label>
+      <input type="text" id="ders_kodu" name="ders_kodu" value="BM222" required>
+
+      <label for="oturum_adi">Oturum Adı</label>
+      <input type="text" id="oturum_adi" name="oturum_adi" placeholder="Örn: Hafta 7 - Demo" required>
+
+      <label for="baslangic_zamani">Başlangıç Zamanı (Boş bırakılırsa şimdi)</label>
+      <input type="datetime-local" id="baslangic_zamani" name="baslangic_zamani">
+
+      <button type="submit" class="btn btn-dark btn-lg" style="width:100%; margin-top:16px;">Oturumu Başlat</button>
+    </form>
+  </div>
+
+  <div class="arch-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <div>
+        <span class="mono-label">KAYITLI OTURUMLAR</span>
+        <h3 style="margin-top:4px;">Tüm Oturumlar</h3>
+      </div>
+      <span class="mono-pill">{{ oturumlar|length }} Oturum</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Ders</th>
+            <th>Oturum Adı</th>
+            <th>Başlangıç</th>
+            <th>Durum</th>
+            <th>İşlem</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for o in oturumlar %}
+          <tr>
+            <td><span class="mono-pill">#{{ o.id }}</span></td>
+            <td><strong>{{ o.ders_kodu }}</strong></td>
+            <td>{{ o.oturum_adi }}</td>
+            <td>{{ o.baslangic_zamani }}</td>
+            <td><span class="badge badge-{{ o.durum }}">{{ o.durum }}</span></td>
+            <td><a href="{{ url_for('oturum_detay', oturum_id=o.id) }}" class="btn btn-ghost btn-sm">Yoklama Al</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6">Henüz ders oturumu yok.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

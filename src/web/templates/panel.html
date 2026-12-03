@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Gösterge Paneli — YoklamaKutusu{% endblock %}
+{% block content %}
+<section class="supahero-block">
+  <div class="supahero-eyebrow">
+    <span class="live-ping"></span>
+    <span>GÖSTERGE PANELİ • ÇİFT KAYIT ENGELİ &amp; YÜZ TANIMA</span>
+  </div>
+
+  <h1 class="supahero-title">
+    Her oturum kurallı bir kayıt,<br />
+    her yüz <span class="serif-italic">tek seferlik</span> doğrulanmış bir imza.
+  </h1>
+
+  <p class="supahero-subtitle">
+    Rızalı gönüllülerinizi ekleyin, canlı kamerayla aynı karedeki tüm yüzleri yoklayın ve <strong>pandas + openpyxl</strong> ile dönem devamsızlık raporlarını indirin.
+  </p>
+
+  <div class="supahero-actions-row">
+    <a href="{{ url_for('oturumlar') }}" class="btn btn-dark btn-lg">
+      <span>+</span> Yeni Oturum Aç
+    </a>
+    <a href="{{ url_for('gonulluler') }}" class="btn btn-ghost btn-lg">
+      Gönüllü Kaydet
+    </a>
+    <a href="{{ url_for('rapor_indir', tur='excel') }}" class="btn btn-ghost btn-lg">
+      Raporları İndir →
+    </a>
+  </div>
+
+  <div class="hero-bento-strip">
+    <div class="bento-stat-cell">
+      <span class="mono-label">RIZALI GÖNÜLLÜ</span>
+      <strong class="bento-stat-num">{{ sayilar.gonullu }}</strong>
+    </div>
+    <div class="bento-stat-cell">
+      <span class="mono-label">DERS OTURUMU</span>
+      <strong class="bento-stat-num">{{ sayilar.oturum }}</strong>
+    </div>
+    <div class="bento-stat-cell">
+      <span class="mono-label">YOKLAMA KAYDI</span>
+      <strong class="bento-stat-num">{{ sayilar.yoklama }}</strong>
+    </div>
+    <div class="bento-stat-cell">
+      <span class="mono-label">DÜZELTME DEFTERİ</span>
+      <strong class="bento-stat-num">{{ sayilar.duzeltme }}</strong>
+    </div>
+  </div>
+</section>
+
+<div class="grid-section-head">
+  <div>
+    <span class="mono-label">OTURUM AKIŞI</span>
+    <h2>Son Ders Oturumları</h2>
+  </div>
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <a href="{{ url_for('oturumlar') }}" class="btn btn-dark btn-sm">+ Yeni Oturum Aç</a>
+    <a href="{{ url_for('oturumlar') }}" class="btn btn-ghost btn-sm">Tümünü Gör</a>
+  </div>
+</div>
+
+<div class="session-list-grid">
+  {% for o in son_oturumlar %}
+  <a href="{{ url_for('oturum_detay', oturum_id=o.id) }}" class="session-card">
+    <div class="session-card-head">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span class="session-code-tag">{{ o.ders_kodu }}</span>
+        <span class="box-index-tag">#{{ "%02d"|format(o.id) }}</span>
+      </div>
+      <span class="badge badge-{{ o.durum }}">{{ o.durum }}</span>
+    </div>
+
+    <div class="session-card-body">
+      <h3 class="session-card-title">{{ o.oturum_adi }}</h3>
+      <p class="session-card-time">{{ o.baslangic_zamani }}</p>
+    </div>
+
+    <div class="session-card-foot">
+      <div class="session-mini-stats">
+        <span class="mini-ok">Geldi: <strong>{{ o.geldi_sayisi }}</strong></span>
+        <span class="mini-warn">Geç: <strong>{{ o.gec_sayisi }}</strong></span>
+        <span class="mini-bad">Yok: <strong>{{ o.gelmedi_sayisi }}</strong></span>
+      </div>
+      <span class="session-card-cta">{{ 'Yoklama Al →' if o.durum == 'acik' else 'İncele →' }}</span>
+    </div>
+  </a>
+  {% else %}
+  <div class="arch-card" style="grid-column: 1 / -1; text-align:center;">
+    <p style="margin:0; color:var(--text-muted);">Henüz ders oturumu bulunmuyor. Başlamak için "+ Yeni Oturum Aç" butonuna tıklayın.</p>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="cta-gallery-card">
+  <div>
+    <span class="mono-label" style="color:#A1A1AA;">AKTİF YAPILANDIRMA KURALLARI (CONFIG.JSON)</span>
+    <h3>Tolerans {{ ayarlar.yoklama_kurallari.tolerans_dakika }} dk · Devamsızlık Sınırı {{ ayarlar.yoklama_kurallari.devamsizlik_siniri_dakika }} dk</h3>
+    <p>
+      Çift kayıt engeli veritabanı seviyesinde <code>UNIQUE(ders_oturumu_id, kisi_id)</code> kısıtıyla zorlanır. Tanıma eşiği: <strong>{{ ayarlar.tanima.esik_mesafe }}</strong>.
+    </p>
+  </div>
+  <div style="display:flex; gap:10px; flex-wrap:wrap;">
+    <span class="btn btn-white btn-lg" style="cursor:default; pointer-events:none;">Excel &amp; CSV Raporları</span>
+    <span class="btn btn-ghost btn-lg" style="background:rgba(255,255,255,0.08); border-color:rgba(255,255,255,0.22); color:#fff; cursor:default; pointer-events:none;">Düzeltme Defteri</span>
+  </div>
+</div>
+{% endblock %}
